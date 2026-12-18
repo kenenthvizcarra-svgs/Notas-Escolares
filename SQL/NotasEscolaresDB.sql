@@ -1,8 +1,4 @@
-/* ============================================================
-   Sistema de Registro de Notas Escolares - SQL Server
-   Ejecute este script PRIMERO en SSMS: la aplicación se conecta a esta base.
-   Atención: si ya existe, borra y recrea las tablas (se pierden los datos).
-   ============================================================ */
+
 IF DB_ID('NotasEscolaresDB') IS NULL CREATE DATABASE NotasEscolaresDB;
 GO
 USE NotasEscolaresDB;
@@ -48,7 +44,6 @@ CREATE TABLE dbo.Notas (
 CREATE UNIQUE INDEX IX_Notas_Est_Mat_Per ON dbo.Notas(EstudianteId, MateriaId, Periodo);
 GO
 
-/* ---------- Datos de prueba ---------- */
 INSERT INTO dbo.Estudiantes (Cedula, Nombres, Apellidos, Email, FechaNacimiento) VALUES
 ('1710000001', N'Ana María',   N'Andrade Loor',   'ana.andrade@colegio.edu.ec',      '2009-03-14'),
 ('1710000002', N'Luis Felipe', N'Barrera Mena',   'luis.barrera@colegio.edu.ec',     '2009-07-22'),
@@ -66,7 +61,6 @@ INSERT INTO dbo.Materias (Codigo, Nombre, Docente, Creditos) VALUES
 ('SOC-101', N'Estudios Sociales',   N'Lcda. Patricia Ruiz', 3),
 ('ING-101', N'Inglés',              N'Mgs. Daniel Ortiz',   3);
 
--- 3 notas (Parcial 1, Parcial 2, Examen Final) por estudiante y materia, entre 5.00 y 10.00
 INSERT INTO dbo.Notas (EstudianteId, MateriaId, Periodo, Valor, Fecha)
 SELECT e.Id, m.Id, p.Periodo,
        CAST(5 + (ABS(CHECKSUM(e.Id * 100 + m.Id * 10 + p.Orden)) % 501) / 100.0 AS DECIMAL(4,2)),
@@ -76,11 +70,6 @@ CROSS JOIN dbo.Materias m
 CROSS JOIN (VALUES (N'Parcial 1',1), (N'Parcial 2',2), (N'Examen Final',3)) p(Periodo, Orden);
 GO
 
-/* ============================================================
-   PROCEDIMIENTOS ALMACENADOS (CRUD)
-   ============================================================ */
-
-/* ---------------- ESTUDIANTES ---------------- */
 CREATE OR ALTER PROCEDURE dbo.sp_Estudiante_Listar @Filtro NVARCHAR(80) = NULL
 AS
 BEGIN
@@ -133,11 +122,10 @@ CREATE OR ALTER PROCEDURE dbo.sp_Estudiante_Eliminar @Id INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    DELETE FROM dbo.Estudiantes WHERE Id = @Id;   -- sus notas se eliminan en cascada
+    DELETE FROM dbo.Estudiantes WHERE Id = @Id;   
 END
 GO
 
-/* ---------------- MATERIAS ---------------- */
 CREATE OR ALTER PROCEDURE dbo.sp_Materia_Listar @Filtro NVARCHAR(100) = NULL
 AS
 BEGIN
@@ -194,7 +182,6 @@ BEGIN
 END
 GO
 
-/* ---------------- NOTAS ---------------- */
 CREATE OR ALTER PROCEDURE dbo.sp_Nota_Listar @MateriaId INT = NULL
 AS
 BEGIN
@@ -256,11 +243,7 @@ BEGIN
 END
 GO
 
-/* ============================================================
-   REPORTE DE NOTAS POR MATERIA
-   Devuelve 2 resultados: (1) detalle por estudiante, (2) resumen.
-   Aprueba con promedio >= 7. "Pendiente" si faltan notas de algún periodo.
-   ============================================================ */
+
 CREATE OR ALTER PROCEDURE dbo.sp_ReporteNotasPorMateria @Codigo NVARCHAR(10)
 AS
 BEGIN
@@ -285,10 +268,9 @@ BEGIN
     WHERE m.Codigo = @Codigo
     GROUP BY e.Cedula, e.Apellidos, e.Nombres;
 
-    -- 1) Detalle
+
     SELECT * FROM #Reporte ORDER BY Estudiante;
 
-    -- 2) Resumen
     SELECT  @Codigo AS Materia,
             COUNT(*) AS Estudiantes,
             CAST(AVG(Promedio) AS DECIMAL(4,2)) AS PromedioGeneral,
@@ -303,9 +285,7 @@ BEGIN
 END
 GO
 
-/* ---------- Ejemplos de uso ---------- */
+
 EXEC dbo.sp_ReporteNotasPorMateria @Codigo = 'MAT-101';
--- EXEC dbo.sp_ReporteNotasPorMateria @Codigo = 'ING-101';
--- EXEC dbo.sp_Estudiante_Listar;
--- EXEC dbo.sp_Nota_Listar @MateriaId = 1;
+
 GO
